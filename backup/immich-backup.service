@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Immich to the data drive
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/immich-backup.sh
+Nice=10
+IOSchedulingClass=idle

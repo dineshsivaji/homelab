@@ -1,0 +1,41 @@
+# Lives in /opt/backrest. Web view of the restic backup, plus a status file for the dashboard.
+# The nightly job stays with the systemd timer (see ../../backup): add no schedules in Backrest.
+services:
+  backrest:
+    image: ghcr.io/garethgeorge/backrest:latest
+    container_name: backrest
+    hostname: backrest
+    restart: unless-stopped
+    user: "1000:1000"                  # keeps files in the repository owned by the backup user
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      HOME: /data
+      TZ: Asia/Kolkata
+    ports:
+      - "127.0.0.1:9898:9898"          # this machine only; reached through Caddy
+    volumes:
+      - ./data:/data
+      - ./config:/config
+      - ./cache:/cache
+      - ./restore:/restore             # restore here, then copy out what you need
+      - type: bind                     # fails instead of creating an empty folder if the drive is missing
+        source: /mnt/storage/backups/immich-restic
+        target: /repos/immich
+        bind: {create_host_path: false}
+      - ${PASSWORD_FILE:?set PASSWORD_FILE in .env}:/secrets/restic-password:ro
+
+  backup-status:
+    image: nginx:alpine
+    container_name: backup-status
+    restart: unless-stopped
+    volumes:
+      - ${STATUS_DIR:?set STATUS_DIR in .env}:/usr/share/nginx/html:ro
+    networks:
+      - homepage                       # read by the dashboard only; no published port
+
+networks:
+  homepage:
+    external: true
+    name: homepage_default

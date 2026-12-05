@@ -197,6 +197,11 @@ Each has its own README under `stacks/`.
 Immich appears on the dashboard but is installed separately, following its
 [official Compose instructions](https://immich.app/docs/install/docker-compose).
 
+### Photo backup
+
+Once Immich is running, follow [backup/README.md](backup/README.md): a nightly versioned copy to the
+data drive. It is local only; keep an off-site copy too.
+
 ## 9. Verify
 
 ```bash

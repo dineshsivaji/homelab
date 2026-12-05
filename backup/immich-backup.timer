@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Immich backup
+
+[Timer]
+# After Immich's own 02:00 database dump.
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -21,6 +21,9 @@ HA = OPT / "homeassistant"
 
 # repo path -> live path. Folders under stacks/ are added automatically (stacks/x -> /opt/x).
 FILES = {
+    "backup/immich-backup.sh": pathlib.Path.home() / ".local/bin/immich-backup.sh",
+    "backup/immich-backup.service": pathlib.Path.home() / ".config/systemd/user/immich-backup.service",
+    "backup/immich-backup.timer": pathlib.Path.home() / ".config/systemd/user/immich-backup.timer",
     "tapo-power-automation/minipc/power_daemon.py": OPT / "power-daemon/power_daemon.py",
     "tapo-power-automation/minipc/power-daemon.service": "/etc/systemd/system/power-daemon.service",
     "homeassistant/quote_lines.yaml": OPT / "power-daemon/quote_lines.yaml",

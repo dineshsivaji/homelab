@@ -88,6 +88,26 @@
           type: scrutiny
           url: http://scrutiny:8080
 
+    - Immich Backup:
+        icon: backrest
+        href: https://backup.home.example.com
+        description: Nightly copy to the data drive
+        server: local
+        container: backrest
+        widget:
+          type: customapi
+          url: http://backup-status/status.json
+          refreshInterval: 60000
+          mappings:
+            - field: result
+              label: Result
+            - field: last_success
+              label: Last good
+              format: relativeDate
+            - field: added_bytes
+              label: Added
+              format: bytes
+
 - Drive Temperatures:
     - 8 TB HDD:
         icon: mdi-thermometer

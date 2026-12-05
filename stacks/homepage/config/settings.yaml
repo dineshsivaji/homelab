@@ -11,6 +11,6 @@ layout:
   Photos and Media: {style: row, columns: 2}
   Home and Voice: {style: row, columns: 4}
   Documents and Files: {style: row, columns: 4}
-  Server: {style: row, columns: 3}
+  Server: {style: row, columns: 4}
   Drive Temperatures: {style: row, columns: 3}
   Background Services: {style: row, columns: 4}

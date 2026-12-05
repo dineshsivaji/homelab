@@ -36,6 +36,7 @@ flowchart LR
 | `tapo-power-automation/` | Power daemon, ESP32 firmware and tests |
 | `homeassistant/` | Home Assistant configuration and automations |
 | `nats/` | Notification queue; its WhatsApp consumer is in [whatsapp-server-api](https://github.com/dineshsivaji/whatsapp-server-api) |
+| `backup/` | Nightly versioned photo backup with restic |
 | `storage-wait/` | Start Docker only after the data disk is mounted |
 | `hdd-auto-turn-on/`, `esp32-webrepl/` | ESP32 helpers |
 | `tools/` | Drift check |

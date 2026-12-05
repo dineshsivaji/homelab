@@ -94,6 +94,11 @@
 		reverse_proxy 127.0.0.1:6060
 	}
 
+	@backup host backup.{$LOCAL_DOMAIN}
+	handle @backup {
+		reverse_proxy 127.0.0.1:9898
+	}
+
 	# Unknown sub-domain
 	handle {
 		abort
