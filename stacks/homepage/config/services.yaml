@@ -1,0 +1,158 @@
+---
+# Only things that are actually running. Keys come from /opt/homepage/.env.
+- Photos and Media:
+    - Immich:
+        icon: immich
+        href: https://photos.home.example.com
+        description: Photos and videos
+        server: local
+        container: immich_server
+        widget:
+          type: immich
+          url: http://192.168.1.50:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2
+          fields: ["photos", "videos", "storage"]
+    - Jellyfin:
+        icon: jellyfin
+        href: https://media.home.example.com
+        description: Movies and music
+        server: local
+        container: jellyfin
+
+- Home and Voice:
+    - Home Assistant:
+        icon: home-assistant
+        href: https://ha.home.example.com
+        description: Smart home
+        server: local
+        container: homeassistant
+    - Voice Assistant:
+        icon: mdi-microphone
+        href: https://voice.home.example.com/voice-kokoro
+        description: Kid-friendly voice chat
+        server: local
+        container: chatgpt-api
+    - Kokoro TTS:
+        icon: mdi-text-to-speech
+        href: https://tts.home.example.com
+        description: Speech test page
+        server: local
+        container: kokoro-tts
+
+- Documents and Files:
+    - Paperless:
+        icon: paperless-ngx
+        href: https://docs.home.example.com
+        description: Documents
+        server: local
+        container: paperless-webserver
+    - File Browser:
+        icon: filebrowser
+        href: https://files.home.example.com
+        description: Files
+        server: local
+        container: filebrowser-quantum
+    - Chatlume:
+        icon: mdi-chat
+        href: https://chat.home.example.com
+        description: Chat viewer
+        server: local
+        container: chatlume
+
+- Server:
+    - Dockhand:
+        icon: docker
+        href: https://docker.home.example.com
+        description: Docker manager
+        server: local
+        container: dockhand
+    - Glances:
+        icon: glances
+        href: https://monitor.home.example.com
+        description: System monitor
+        server: local
+        container: glances
+        widget:
+          type: glances
+          url: http://glances:61208
+          version: 4
+          metric: process
+    - Scrutiny:
+        icon: scrutiny
+        href: https://drives.home.example.com
+        description: Drive health
+        server: local
+        container: scrutiny
+        widget:
+          type: scrutiny
+          url: http://scrutiny:8080
+
+- Drive Temperatures:
+    - 8 TB HDD:
+        icon: mdi-thermometer
+        widget:
+          type: customapi
+          url: http://scrutiny:8080/api/device/<hdd-wwn>/details
+          mappings:
+            - field: data.smart_results.0.temp
+              label: WD 8TB
+              format: number
+              suffix: "°C"
+    - System SSD:
+        icon: mdi-thermometer
+        widget:
+          type: customapi
+          url: http://scrutiny:8080/api/device/<nvme-id-1>/details
+          mappings:
+            - field: data.smart_results.0.temp
+              label: NVMe 512GB
+              format: number
+              suffix: "°C"
+    - Photo SSD:
+        icon: mdi-thermometer
+        widget:
+          type: customapi
+          url: http://scrutiny:8080/api/device/<nvme-id-2>/details
+          mappings:
+            - field: data.smart_results.0.temp
+              label: Micron 512GB
+              format: number
+              suffix: "°C"
+
+- Background Services:
+    - WhatsApp API:
+        icon: whatsapp
+        description: Alert delivery
+        server: local
+        container: whatsapp-server-api
+    - NATS:
+        icon: mdi-transit-connection-variant
+        description: Notification queue
+        server: local
+        container: nats
+    - Cloudflare Tunnel:
+        icon: cloudflare
+        description: Public access to Immich
+        server: local
+        container: cloudflare-tunnel
+    - Caddy:
+        icon: caddy
+        description: LAN HTTPS
+        server: local
+        container: caddy
+    - Whisper:
+        icon: mdi-ear-hearing
+        description: Speech to text
+        server: local
+        container: wyoming-whisper
+    - Piper:
+        icon: mdi-account-voice
+        description: Text to speech
+        server: local
+        container: wyoming-piper
+    - ESP32 WebREPL:
+        icon: mdi-chip
+        description: Board console
+        server: local
+        container: esp32-webrepl-webrepl-1

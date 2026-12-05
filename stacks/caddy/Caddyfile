@@ -1,0 +1,101 @@
+# LAN-only HTTPS. Certificates come from Let's Encrypt via Cloudflare DNS (no inbound ports needed).
+# LOCAL_DOMAIN and CF_API_TOKEN come from .env  (e.g. LOCAL_DOMAIN=home.example.com)
+
+# Shared by both sites: certificate via Cloudflare DNS, and home network only.
+(lan_https) {
+	tls {
+		dns cloudflare {$CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+
+	# Drop anything not from a private address (192.168.x.x, 10.x, 127.0.0.1, ...)
+	@outside not remote_ip private_ranges
+	abort @outside
+}
+
+# Dashboard (Homepage). The wildcard below does not cover the bare name, so it has its own block.
+{$LOCAL_DOMAIN} {
+	import lan_https
+	reverse_proxy 127.0.0.1:3000
+}
+
+*.{$LOCAL_DOMAIN} {
+	import lan_https
+
+	@voice host voice.{$LOCAL_DOMAIN}
+	handle @voice {
+		reverse_proxy 127.0.0.1:8090
+	}
+
+	@ha host ha.{$LOCAL_DOMAIN}
+	handle @ha {
+		reverse_proxy 127.0.0.1:8123
+	}
+
+	# Kokoro TTS test page: static page from /srv/tts-lab, API calls (/v1/*) to the Kokoro container
+	@tts host tts.{$LOCAL_DOMAIN}
+	handle @tts {
+		handle /v1/* {
+			reverse_proxy 127.0.0.1:8880 {
+				flush_interval -1
+			}
+		}
+		handle {
+			root * /srv/tts-lab
+			file_server
+		}
+	}
+
+	# Immich
+	@photos host photos.{$LOCAL_DOMAIN}
+	handle @photos {
+		reverse_proxy 127.0.0.1:2283
+	}
+
+	# Jellyfin
+	@media host media.{$LOCAL_DOMAIN}
+	handle @media {
+		reverse_proxy 127.0.0.1:8096
+	}
+
+	# Paperless-ngx
+	@docs host docs.{$LOCAL_DOMAIN}
+	handle @docs {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# FileBrowser
+	@files host files.{$LOCAL_DOMAIN}
+	handle @files {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# Dockhand
+	@docker host docker.{$LOCAL_DOMAIN}
+	handle @docker {
+		reverse_proxy 127.0.0.1:3003
+	}
+
+	# Scrutiny
+	@drives host drives.{$LOCAL_DOMAIN}
+	handle @drives {
+		reverse_proxy 127.0.0.1:8086
+	}
+
+	# Glances
+	@monitor host monitor.{$LOCAL_DOMAIN}
+	handle @monitor {
+		reverse_proxy 127.0.0.1:61208
+	}
+
+	# Chatlume
+	@chat host chat.{$LOCAL_DOMAIN}
+	handle @chat {
+		reverse_proxy 127.0.0.1:6060
+	}
+
+	# Unknown sub-domain
+	handle {
+		abort
+	}
+}

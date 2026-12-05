@@ -1,0 +1,14 @@
+---
+- resources:
+    label: System
+    cpu: true
+    memory: true
+- resources:
+    label: System SSD
+    disk: /
+- resources:
+    label: Photo SSD
+    disk: /mnt/micron_ssd
+- resources:
+    label: Storage HDD
+    disk: /mnt/storage

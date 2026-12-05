@@ -1,0 +1,21 @@
+# Secrets - never commit
+.env
+*.env
+!.env.example
+
+# Caddy runtime state (certificates, ACME account key)
+stacks/caddy/data/
+stacks/caddy/config/
+# Container data folders must never be committed
+stacks/*/data/
+
+# Voice assistant runtime state (browser profile/cookies, debug screenshots)
+stacks/voice-assistant/data/
+stacks/voice-assistant/debug/
+stacks/voice-assistant/.chatgpt-browser-profile/
+stacks/voice-assistant/voice-stack/whisper-data/
+stacks/voice-assistant/voice-stack/piper-data/
+
+# Python
+.venv/
+__pycache__/

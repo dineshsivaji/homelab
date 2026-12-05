@@ -1,0 +1,72 @@
+version: "3.8"
+
+services:
+  broker:
+    image: docker.io/library/redis:7-alpine
+    container_name: paperless-redis
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+
+  db:
+    image: docker.io/library/postgres:16-alpine
+    container_name: paperless-db
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      # CHANGE THIS: Set a secure password for your database backend
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless-webserver
+    restart: unless-stopped
+    depends_on:
+      - broker
+      - db
+    ports:
+      - "8000:8000"
+    volumes:
+      # Application Core Storage Folders
+      - /mnt/storage/corex-mini-pc-data/paperless-ngx/data:/usr/src/paperless/data
+      - /mnt/storage/corex-mini-pc-data/paperless-ngx/media:/usr/src/paperless/media
+      
+      # YOUR COMPREHENSIVE INGESTION SOURCE FOLDER
+      - /mnt/storage/corex-mini-pc-data/paperless-ngx/consume:/usr/src/paperless/consume
+      
+      # Optional: Exports folder if you ever want to dump the database documents out
+      - /mnt/storage/corex-mini-pc-data/paperless-ngx/export:/usr/src/paperless/export
+    environment:
+      # Database and Broker Connections
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${PAPERLESS_DBPASS:?set PAPERLESS_DBPASS in .env}
+
+      # Ingestion Engine Optimizations
+      PAPERLESS_CONSUMER_RECURSIVE: "true"
+      PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: "true"
+      PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
+      
+      # Resource Management Optimizations for CoreX Mini PC (Ryzen 4500U - 6 Cores)
+      # Limits Tesseract parsing threads to avoid thrashing system memory paths
+      PAPERLESS_TASK_WORKERS: 2
+      PAPERLESS_THREADS_PER_WORKER: 2
+
+      # Security & Localization Configs
+      PAPERLESS_URL: http://localhost:8000
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: https://docs.home.example.com
+      PAPERLESS_TIME_ZONE: Asia/Kolkata
+      PAPERLESS_OCR_LANGUAGE: eng
+
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER:?set PAPERLESS_ADMIN_USER in .env}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD:?set PAPERLESS_ADMIN_PASSWORD in .env}
+      #PAPERLESS_ADMIN_MAIL: <redacted>
+
+volumes:
+  redisdata:
+  pgdata:

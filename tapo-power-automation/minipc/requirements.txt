@@ -1,0 +1,2 @@
+python-kasa>=0.7.0
+nats-py>=2.7.0

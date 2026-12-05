@@ -1,0 +1,10 @@
+version: "3.9"
+
+services:
+  webrepl:
+    build: .
+    environment:
+      WEBREPL_PASSWORD: ${WEBREPL_PASSWORD:?set WEBREPL_PASSWORD in .env}
+    stdin_open: true
+    tty: true
+    restart: unless-stopped

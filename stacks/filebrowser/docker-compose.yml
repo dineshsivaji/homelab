@@ -1,0 +1,25 @@
+services:
+  filebrowser:
+    image: gtstef/filebrowser:stable
+    container_name: filebrowser-quantum
+    ports:
+      - "8080:8080"
+    volumes:
+      # Data folder containing database, index caches, and your config.yaml
+      - ./data:/home/filebrowser/data
+      
+      # Bind mounts linking your physical OS paths to the container paths
+      - /home/youruser:/storage/home
+      - /mnt:/storage/mnt
+    environment:
+      # Explicitly pointing to the config inside the mounted data volume
+      - FILEBROWSER_CONFIG=/home/filebrowser/data/config.yaml
+      # Set your secure initial admin password here
+      - FILEBROWSER_ADMIN_PASSWORD=${FILEBROWSER_ADMIN_PASSWORD:?set FILEBROWSER_ADMIN_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped

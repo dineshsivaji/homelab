@@ -1,0 +1,23 @@
+services:
+  web:
+    image: nginx:alpine
+    container_name: chatlume
+    restart: unless-stopped
+    ports:
+      - "6060:80"
+    volumes:
+      - ./chatlume:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+
+  api:
+    image: python:3.12-alpine
+    container_name: chatlume-api
+    restart: unless-stopped
+    command: python /app/server.py
+    volumes:
+      - ./server.py:/app/server.py:ro
+      - ./chats:/data/chats:ro
+    expose:
+      - "8000"

@@ -1,0 +1,42 @@
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    user: root 
+    ports:
+      - 3000:3000
+    volumes:
+      - ./config:/app/config # Maps your local config folder to the container
+      - /var/run/docker.sock:/var/run/docker.sock:ro # Optional: allows Homepage to see your other docker containers
+      - /mnt/storage:/mnt/storage:ro
+      - /mnt/micron_ssd:/mnt/micron_ssd:ro
+    environment:
+      - HOMEPAGE_ALLOWED_HOSTS=127.0.0.1,localhost,192.168.1.50:3000,home.example.com
+      - HOMEPAGE_VAR_IMMICH_KEY=${HOMEPAGE_VAR_IMMICH_KEY:?set HOMEPAGE_VAR_IMMICH_KEY in .env}
+    restart: unless-stopped
+
+  glances:
+    image: nicolargo/glances:latest-full
+    container_name: glances
+    restart: unless-stopped
+    pid: host # Required: Allows Glances to look at host processes/hardware
+    ports:
+      - 61208:61208
+    environment:
+      - GLANCES_OPT=-w # Starts Glances in Web API mode
+    volumes:
+      - /mnt/storage:/mnt/storage:ro
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:master-omnibus
+    container_name: scrutiny
+    restart: unless-stopped
+    privileged: true # Required: Gives Scrutiny root privileges to check raw SMART data
+    ports:
+      - 8086:8080 # 👈 CHANGED: External port is now 8086, internal remains 8080
+    volumes:
+      - /run/udev:/run/udev:ro
+      - ./scrutiny:/opt/scrutiny/config
+      - /dev:/dev # Maps your actual drives to the container so Scrutiny can test them

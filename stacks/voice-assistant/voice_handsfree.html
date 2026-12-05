@@ -1,0 +1,194 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curious Buddy - hands-free</title>
+<style>
+ /* Hands-free POC. E-ink friendly: black on white, big words, redraws only on change. */
+ body{font:26px/1.45 system-ui,sans-serif;max-width:900px;margin:12px auto;padding:0 16px;
+      text-align:center;background:#fff;color:#000}
+ h1{font-size:28px;margin:4px 0 6px}
+ #status{font-size:46px;font-weight:800;margin:14px 0;min-height:2.6em;display:flex;align-items:center;justify-content:center}
+ #status.awake{border:6px dashed #000;border-radius:20px}
+ button{font:inherit;color:#000;background:#fff;border:4px solid #000;border-radius:18px;cursor:pointer;padding:16px 22px;font-weight:700}
+ #toggle{display:block;width:100%;font-size:36px;padding:24px 0;background:#000;color:#fff}
+ #toggle.on{background:#fff;color:#000}
+ #hint{font-size:22px;margin:10px 0}
+ #card{margin-top:18px;padding:16px 20px;border:4px solid #000;border-radius:18px;text-align:left}
+ #q{font-size:26px;font-weight:700;margin-bottom:8px} #a{font-size:32px;line-height:1.5}
+ details{margin-top:24px;text-align:left;font-size:18px;border-top:3px solid #000;padding-top:8px}
+ summary{font-size:20px;font-weight:700}
+ #log div{border-bottom:1px solid #000;padding:4px 0}
+ [hidden]{display:none!important}
+</style></head><body>
+<h1>🦉 Curious Buddy (hands-free test)</h1>
+<button id="toggle">▶ Start listening</button>
+<div id="status">Tap Start, then say<br>“Hey Curious”</div>
+<div id="hint">Say <b>“Hey Curious”</b>, wait for the <b>ding-ding</b>, ask your question, then stop talking.</div>
+<div id="card" hidden><div id="q"></div><div id="a"></div></div>
+<details id="grown">
+ <summary>Grown-ups: what it heard</summary>
+ <p id="stats"></p>
+ <p>Sensitivity: <input id="sens" type="range" min="1.5" max="6" step="0.5" value="3"> <span id="sensv">3</span>
+   (lower = hears quieter voices, more false starts)</p>
+ <div id="log"></div>
+ <p><a href="/voice-kokoro">Back to the tap page</a></p>
+</details>
+<script>
+const $ = id => document.getElementById(id);
+if (new URLSearchParams(location.search).has('grownup')) $('grown').open = true;
+
+// ---------- tunables ----------
+const PRE_ROLL_MS = 450;        // keep audio from just before speech starts ("Hey" is short)
+const WAKE_PAUSE_MS = 900;      // a pause this long ends a burst while waiting for "Hey Curious"
+const FINISH_SILENCE_MS = 2000; // after "Hey Curious", this much quiet = the question is finished
+const GIVE_UP_MS = 7000;        // woke but nothing asked
+const MAX_BURST_MS = 12000;
+
+let mode = 'off';               // off | wait | awake | busy
+let pending = '', lastSpeechEnd = 0, awakeSince = 0, inFlight = 0;
+let actx, stream, proc, src, frames = [], pre = [], speaking = false, loudFrames = 0, quietSince = 0;
+let noise = 0.01, burstStart = 0, muteUntil = 0, wakeLock = null;
+
+function log(t) { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + '  ' + t; $('log').prepend(d);
+                  while ($('log').children.length > 30) $('log').lastChild.remove(); }
+let shownStatus = '';
+function status(html, awake) {
+  if (html + awake === shownStatus) return; shownStatus = html + awake;
+  $('status').innerHTML = html; $('status').classList.toggle('awake', !!awake);
+}
+// Sounds on this device. chime(): rising "ding-ding" = I heard "Hey Curious". chime(true): falling = gave up.
+function chime(down) {
+  try {
+    const notes = down ? [660, 440] : [880, 1320], t0 = actx.currentTime;
+    notes.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.16;
+      o.frequency.value = f; g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.36);
+    });
+    muteUntil = performance.now() + 700;   // don't record our own chime
+  } catch (e) {}
+}
+$('sens').oninput = () => $('sensv').textContent = $('sens').value;
+
+// ---------- WAV encoding of the captured samples ----------
+function wav(chunks, rate) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chunks) for (const x of c) { v.setInt16(o, Math.max(-1, Math.min(1, x)) * 0x7fff, true); o += 2; }
+  return new Blob([buf], {type: 'audio/wav'});
+}
+
+// ---------- listening loop: simple voice detection on the microphone ----------
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+  } catch (e) { status('Microphone is blocked.<br>Ask a grown-up.'); return; }
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  await actx.resume();
+  src = actx.createMediaStreamSource(stream);
+  proc = actx.createScriptProcessor(2048, 1, 1);
+  src.connect(proc); proc.connect(actx.destination);
+  const frameMs = 2048 / actx.sampleRate * 1000, preFrames = Math.ceil(PRE_ROLL_MS / frameMs);
+  proc.onaudioprocess = ev => {
+    ev.outputBuffer.getChannelData(0).fill(0);
+    const x = new Float32Array(ev.inputBuffer.getChannelData(0));
+    if (mode === 'off' || mode === 'busy' || performance.now() < muteUntil) { reset(); return; }
+    let sum = 0; for (const s of x) sum += s * s;
+    const rms = Math.sqrt(sum / x.length), now = performance.now();
+    const thr = Math.max(0.008, noise * +$('sens').value);
+    if (!speaking) {
+      noise = noise * 0.97 + Math.min(rms, noise * 3) * 0.03;          // follow the room's background level
+      pre.push(x); if (pre.length > preFrames) pre.shift();
+      loudFrames = rms > thr ? loudFrames + 1 : 0;
+      if (loudFrames >= 2) { speaking = true; frames = pre.slice(); pre = []; burstStart = now; quietSince = 0; }
+    } else {
+      frames.push(x);
+      if (rms > thr) quietSince = 0; else if (!quietSince) quietSince = now;
+      const pause = mode === 'wait' ? WAKE_PAUSE_MS : FINISH_SILENCE_MS;
+      if ((quietSince && now - quietSince > pause) || now - burstStart > MAX_BURST_MS) {
+        const blob = wav(frames, actx.sampleRate), spokeMs = now - burstStart - (quietSince ? now - quietSince : 0);
+        lastSpeechEnd = quietSince || now;
+        reset();
+        if (spokeMs > 250) sendBurst(blob);
+      }
+    }
+    tick(now);
+  };
+  mode = 'wait'; keepAwake(); draw();
+}
+function reset() { speaking = false; frames = []; loudFrames = 0; quietSince = 0; }
+function stop() {
+  mode = 'off'; reset();
+  try { proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  draw();
+}
+
+// ---------- what to do with each burst of speech ----------
+async function sendBurst(blob) {
+  const phase = mode === 'awake' ? 'more' : 'wake';
+  const fd = new FormData(); fd.append('audio', blob, 'burst.wav'); fd.append('phase', phase);
+  inFlight++;
+  try {
+    const d = await (await fetch('/voice-kokoro/listen', {method: 'POST', body: fd})).json();
+    if (d.stats) $('stats').textContent = `Speech bursts heard: ${d.stats.speech} · woke up: ${d.stats.woke}` + ` · second look (small model): ${d.stats.second_look} · caught by it: ${d.stats.saved_by_small}`;
+    if (d.ignored) return;
+    if (phase === 'wake') {
+      if (!d.wake) { log('ignored'); return; }       // (what was said is not kept)
+      log('WOKE: ' + d.text);
+      chime(); mode = 'awake'; awakeSince = performance.now(); pending = d.rest || '';
+    } else if (mode === 'awake') {
+      log('part: ' + d.text);
+      pending = (pending + ' ' + (d.rest || '')).trim();
+    }
+  } catch (e) { log('error: ' + e); }
+  finally { inFlight--; draw(); }
+}
+
+function tick(now) {
+  if (mode !== 'awake' || speaking || inFlight) return;
+  if (pending && now - lastSpeechEnd > FINISH_SILENCE_MS) ask();             // quiet for 2 s: send it
+  else if (!pending && now - awakeSince > GIVE_UP_MS) { mode = 'wait'; log('woke but nothing asked'); chime(true); draw(); }
+  else draw();
+}
+
+async function ask() {
+  const q = pending.trim(); pending = '';
+  if (!q) { mode = 'wait'; draw(); return; }
+  mode = 'busy'; draw();
+  $('card').hidden = false; $('q').textContent = '“' + q + '”'; $('a').textContent = 'Thinking…';
+  try {
+    const r = await fetch('/voice-kokoro/text', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question: q})});
+    const d = await r.json();
+    $('a').textContent = r.ok ? d.answer : 'Oh no, something went wrong. Try again!';
+  } catch (e) { $('a').textContent = 'Oh no, something went wrong. Try again!'; }
+  waitUntilIdle();
+}
+
+// While thinking/speaking the mic is ignored, so the Nest Mini's voice can't wake it or end it.
+async function waitUntilIdle() {
+  for (;;) {
+    try { const st = await (await fetch('/voice-kokoro/state')).json(); if (st.state === 'idle') break; } catch (e) {}
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  await new Promise(r => setTimeout(r, 800));    // let the speaker's last word fade
+  if (mode === 'busy') { mode = 'wait'; reset(); draw(); }
+}
+
+function draw() {
+  const t = $('toggle');
+  t.textContent = mode === 'off' ? '▶ Start listening' : '⏸ Stop listening';
+  t.classList.toggle('on', mode !== 'off');
+  if (mode === 'off') status('Tap Start, then say<br>“Hey Curious”');
+  else if (mode === 'wait') status('Say “Hey Curious”!');
+  else if (mode === 'awake') status(pending ? 'I\'m listening…' : 'Yes? Ask me!', true);
+  else status('Thinking… then listen to the speaker!');
+}
+
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode !== 'off') keepAwake(); });
+
+$('toggle').onclick = () => mode === 'off' ? start() : stop();
+if (!(window.isSecureContext && navigator.mediaDevices)) status('Open this page with https://');
+</script></body></html>

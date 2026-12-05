@@ -1,0 +1,19 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    user: "1000:1000" # Replace with your local UID:GID if different
+    network_mode: host
+    volumes:
+      - /opt/jellyfin/config:/config
+      - /opt/jellyfin/cache:/cache
+      - /data/media/movies:/media/movies:ro  # Read-only for safety
+      - /data/media/tvshows:/media/tvshows:ro
+      - /data/media/music:/media/music:ro
+    devices:
+      # Render node pass-through for AMD hardware acceleration
+      - /dev/dri/renderD128:/dev/dri/renderD128
+      - /dev/dri/card0:/dev/dri/card0
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Kolkata

@@ -1,0 +1,44 @@
+# Speech-to-text (Whisper) + text-to-speech (Piper) for Home Assistant's voice pipeline.
+# Run on the mini PC:   cd voice-stack && docker compose up -d
+# Then add both in HA:  Settings → Devices & services → Add integration → "Wyoming Protocol"
+#                       host = MINI-PC-IP, port = 10300 (whisper) and again with 10200 (piper)
+
+services:
+  whisper:
+    image: rhasspy/wyoming-whisper
+    container_name: wyoming-whisper
+    # base-int8 = good speed/accuracy on a Ryzen 4500U; try small-int8 if accuracy is poor
+    command: --model base-int8 --language en
+    ports:
+      - "10300:10300"
+    volumes:
+      - ./whisper-data:/data
+    restart: unless-stopped
+
+  # More accurate (slower) Whisper used only by the hands-free page (/voice-kokoro/handsfree) to
+  # double-check short bursts that might be "Hey Curious". Everything else uses the base model above.
+  whisper-small:
+    image: rhasspy/wyoming-whisper
+    container_name: wyoming-whisper-small
+    # --initial-prompt nudges Whisper towards kid-style questions; --vad-filter skips silence so it
+    # doesn't invent sentences from noise (threshold kept low so soft children's voices still count).
+    command: >-
+      --model small-int8 --language en
+      --initial-prompt "Hey Curious! A young child asks a question about animals, dinosaurs, space, nature, numbers or stories."
+      --vad-filter --vad-threshold 0.3
+    ports:
+      - "127.0.0.1:10301:10300"
+    volumes:
+      - ./whisper-data:/data
+    restart: unless-stopped
+
+  piper:
+    image: rhasspy/wyoming-piper
+    container_name: wyoming-piper
+    # Other voices: https://rhasspy.github.io/piper-samples/  (e.g. en_US-lessac-medium, en_GB-alba-medium)
+    command: --voice en_US-amy-medium
+    ports:
+      - "10200:10200"
+    volumes:
+      - ./piper-data:/data
+    restart: unless-stopped

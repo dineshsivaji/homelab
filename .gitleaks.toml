@@ -1,0 +1,28 @@
+# Default gitleaks rules, plus personal details that should not reach this public repo.
+title = "corex-mini-pc"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "in-phone-number"
+description = "Indian phone number or WhatsApp JID"
+regex = '''(?:\+91[ -]?[6-9]\d{4}[ -]?\d{5}|\b91[6-9]\d{9}@(?:c\.us|s\.whatsapp\.net))\b'''
+
+[[rules]]
+id = "whatsapp-recipient"
+description = "Phone number assigned to a WhatsApp setting, without the +"
+regex = '''(?i)whatsapp[a-z_]*\s*[=:]\s*["']?91[6-9]\d{9}\b'''
+
+[[rules]]
+id = "whatsapp-group-id"
+description = "WhatsApp group id"
+regex = '''\b\d{15,20}@g\.us\b'''
+
+[[rules]]
+id = "mac-address"
+description = "MAC address or Wi-Fi BSSID"
+regex = '''\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b'''
+[rules.allowlist]
+regexTarget = "match"
+regexes = ['''^(?:00[:-]){5}00$''', '''(?i)^(?:ff[:-]){5}ff$''', '''(?i)^aa[:-]bb[:-]cc[:-]dd[:-]ee[:-]ff$''']
