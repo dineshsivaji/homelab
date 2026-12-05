@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# setup-streams.sh — Create/update the NOTIFY stream and whatsapp-bridge
-# consumer. Idempotent: run as many times as you want; converges to the
+# setup-streams.sh — Create/update the NOTIFY stream and its two WhatsApp
+# consumers. Idempotent: run as many times as you want; converges to the
 # definition below.
 #
 # The nats:alpine server image does NOT include the `nats` management CLI.
@@ -32,62 +32,49 @@ nats_cli() {
 
 # --- Stream ---------------------------------------------------------------
 #
-# `--defaults` accepts defaults for any options we don't pin explicitly,
-# so we don't get prompted for niche fields. We try `add` first; if the
-# stream already exists, fall through to `update`.
+# `add` and `edit` accept different options: storage and retention are fixed
+# once the stream exists, so they are only passed to `add`.
 
-stream_args=(
+stream_settings=(
     --subjects "notify.>"
-    --storage file
-    --retention work
     --max-age 24h
     --max-msgs 10000
-    --max-msg-size 16384
+    --max-msg-size 8388608
     --max-bytes=-1
     --max-consumers=-1
     --discard old
-    --replicas 1
     --dupe-window 2m
-    --defaults
 )
 
 if ! nats_cli stream info NOTIFY >/dev/null 2>&1; then
-    nats_cli stream add NOTIFY "${stream_args[@]}"
+    nats_cli stream add NOTIFY "${stream_settings[@]}" \
+        --storage file --retention work --replicas 1 --defaults
 else
-    nats_cli stream update NOTIFY "${stream_args[@]}"
+    nats_cli stream edit NOTIFY "${stream_settings[@]}" --force
 fi
 
-# --- Consumer -------------------------------------------------------------
+# --- Consumers ------------------------------------------------------------
 #
-# `whatsapp-bridge` is a durable pull consumer. The WhatsApp server's
-# in-process subscriber binds to it, so messages persist across server
-# restarts.
+# Durable pull consumers. The WhatsApp server's in-process subscriber binds
+# to both, so messages persist across server restarts:
+#   whatsapp-bridge  notify.whatsapp        text
+#   whatsapp-media   notify.whatsapp.media  files
+#
+# Note: the server's max_payload (1 MB by default) also limits message size.
 
-consumer_add_args=(
-    --filter "notify.whatsapp"
-    --ack explicit
-    --pull
-    --deliver all
-    --max-deliver 10
-    --wait 30s
-    --replay instant
-    --defaults
-)
+ensure_consumer() {
+    local name="$1" subject="$2"
+    local settings=(--filter "$subject" --max-deliver 10 --wait 30s)
+    if ! nats_cli consumer info NOTIFY "$name" >/dev/null 2>&1; then
+        nats_cli consumer add NOTIFY "$name" "${settings[@]}" \
+            --pull --deliver all --ack explicit --replay instant --defaults
+    else
+        nats_cli consumer edit NOTIFY "$name" "${settings[@]}" --force
+    fi
+}
 
-consumer_update_args=(
-    --filter "notify.whatsapp"
-    --ack explicit
-    --max-deliver 10
-    --wait 30s
-    --replay instant
-    --defaults
-)
+ensure_consumer whatsapp-bridge notify.whatsapp
+ensure_consumer whatsapp-media  notify.whatsapp.media
 
-if ! nats_cli consumer info NOTIFY whatsapp-bridge >/dev/null 2>&1; then
-    nats_cli consumer add NOTIFY whatsapp-bridge "${consumer_add_args[@]}"
-else
-    nats_cli consumer update NOTIFY whatsapp-bridge "${consumer_update_args[@]}"
-fi
-
-echo "NOTIFY stream + whatsapp-bridge consumer ready."
+echo "NOTIFY stream + whatsapp-bridge and whatsapp-media consumers ready."
 nats_cli stream info NOTIFY

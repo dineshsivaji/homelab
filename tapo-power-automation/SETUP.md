@@ -80,10 +80,11 @@ in `power_daemon.py`). Required keys are listed in
 Create `/etc/sudoers.d/power-daemon` (use `sudo visudo -f`):
 
 ```
-youruser ALL=(ALL) NOPASSWD: /sbin/shutdown
-youruser ALL=(ALL) NOPASSWD: /sbin/hdparm
+youruser ALL=(ALL) NOPASSWD: /usr/sbin/shutdown
+youruser ALL=(ALL) NOPASSWD: /usr/sbin/hdparm
 youruser ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop docker
 youruser ALL=(ALL) NOPASSWD: /usr/bin/umount /mnt/storage
+youruser ALL=(ALL) NOPASSWD: /usr/bin/docker stop -t 20 whatsapp-server-api
 ```
 
 (Replace `youruser` with the user the systemd unit runs as.)

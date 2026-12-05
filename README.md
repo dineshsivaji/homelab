@@ -18,6 +18,8 @@ flowchart LR
   B[Browser on the LAN] --> C[Caddy HTTPS] --> Apps[Dashboard and apps]
 ```
 
+**Setting up a new machine?** Start with [GETTING-STARTED.md](GETTING-STARTED.md).
+
 ## Highlights
 
 - **[Power-cut handling](tapo-power-automation/README.md):** detects a grid failure, sends an alert, then shuts down cleanly.

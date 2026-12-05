@@ -145,7 +145,7 @@ deploy_nats() {
 
     log "Applying stream + consumer config"
     sudo "$NATS_COMPOSE_DIR/setup-streams.sh"
-    ok "NOTIFY stream + whatsapp-bridge consumer applied"
+    ok "NOTIFY stream + consumers applied"
 }
 
 deploy_storage_wait() {
