@@ -25,8 +25,8 @@
 #   /etc/default/power-daemon       — contains your Tapo password
 #   /opt/homeassistant/config/secrets.yaml
 #   User automations in automations.yaml that aren't power-related
-#   Your WhatsApp server (server.js) — see whatsapp-api/README.md for the
-#   in-process NATS consumer integration.
+#   Your WhatsApp server — it runs from its own repository (whatsapp-server-api),
+#   which includes the NATS consumer.
 #
 # Side effects:
 #   - Backs up files before overwriting (.bak.<timestamp>)

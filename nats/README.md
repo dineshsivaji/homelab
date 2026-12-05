@@ -18,7 +18,8 @@ NATS JetStream gives us:
   `dupe-window` (2m) suppresses duplicate publishes from retry loops.
 
 Consumers live *inside* each notification-channel service (currently
-just WhatsApp; see `whatsapp-api/nats_consumer.js`). There is no
+just WhatsApp; see `nats_consumer.js` in
+[whatsapp-server-api](https://github.com/dineshsivaji/whatsapp-server-api)). There is no
 separate bridge process.
 
 ## Pieces
@@ -193,7 +194,8 @@ was on the daemon side; HA→curl is reliable once HA is up).
 
 | Subject | Meaning |
 |---|---|
-| `notify.whatsapp` | WhatsApp delivery (consumed by `whatsapp-api/nats_consumer.js`) |
+| `notify.whatsapp` | WhatsApp text, JSON `{"to": "<id>", "text": "<message>"}` (consumer `whatsapp-bridge`) |
+| `notify.whatsapp.media` | WhatsApp file: raw bytes, headers `To`, `X-Filename`, `X-Mimetype` (consumer `whatsapp-media`) |
 | `notify.discord` | *(future)* Discord delivery |
 | `notify.sms` | *(future)* SMS delivery |
 | `notify.email` | *(future)* email delivery |
