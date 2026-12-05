@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     pid: host # Required: Allows Glances to look at host processes/hardware
     ports:
-      - 61208:61208
+      - "127.0.0.1:61208:61208"   # this machine only; reached through Caddy
     environment:
       - GLANCES_OPT=-w # Starts Glances in Web API mode
     volumes:
@@ -35,7 +35,7 @@ services:
     restart: unless-stopped
     privileged: true # Required: Gives Scrutiny root privileges to check raw SMART data
     ports:
-      - 8086:8080 # 👈 CHANGED: External port is now 8086, internal remains 8080
+      - "127.0.0.1:8086:8080"     # this machine only; reached through Caddy
     volumes:
       - /run/udev:/run/udev:ro
       - ./scrutiny:/opt/scrutiny/config

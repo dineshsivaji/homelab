@@ -10,8 +10,8 @@ Dashboard, system monitor and drive health.
 | Container | Image | Access |
 |---|---|---|
 | `homepage` | `ghcr.io/gethomepage/homepage:latest` | port 3000, `home.example.com` |
-| `glances` | `nicolargo/glances:latest-full` | port 61208, `monitor.home.example.com` |
-| `scrutiny` | `ghcr.io/analogj/scrutiny:master-omnibus` | port 8086, `drives.home.example.com` |
+| `glances` | `nicolargo/glances:latest-full` | `127.0.0.1:61208`, `monitor.home.example.com` |
+| `scrutiny` | `ghcr.io/analogj/scrutiny:master-omnibus` | `127.0.0.1:8086`, `drives.home.example.com` |
 
 ## Data
 

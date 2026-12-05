@@ -9,7 +9,7 @@ Docker management web UI.
 
 | Container | Image | Access |
 |---|---|---|
-| `dockhand` | `fnsys/dockhand:latest` | port 3003, `docker.home.example.com` |
+| `dockhand` | `fnsys/dockhand:latest` | `127.0.0.1:3003`, `docker.home.example.com` |
 
 ## Data
 
@@ -29,4 +29,5 @@ cd /opt/dockhand && docker compose config -q && docker compose up -d
 
 ## Notes
 
-- Has write access to the Docker socket, which is effectively root. Keep a strong login.
+- Has write access to the Docker socket, which is effectively root. Authentication is off on a new install:
+  enable it under Settings before using it.
